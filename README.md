@@ -1,2 +1,217 @@
 # UnCodec
-UnCodec is an AI audio restoration tool that reconstructs lossy compressed audio, specifically YouTube Opus (251), YouTube AAC (140), and CBR MP3 (64k–192k), back into 48 kHz, 24-bit stereo WAV
+
+**UnCodec** is an AI audio restoration tool that reconstructs lossy compressed audio—specifically **YouTube Opus (`251`)**, **YouTube AAC (`140`)**, and **CBR MP3 (`64k–192k`)**—back into **48 kHz, 24-bit stereo WAV**.
+
+> **Origin & Versatility:** UnCodec was originally designed specifically to restore **YouTube 128 kbps Opus (`251`)**. Because its **Mid/Side + Left/Right** architecture directly mirrors how perceptual codecs allocate and quantize stereo information, it turned out to generalize naturally to other **Joint-Stereo-dependent codecs** (like AAC and MP3). If you want to target other lossy codecs (such as Ogg Vorbis or other bitrates), you are encouraged to experiment with preparing datasets and training on them!
+
+Instead of relying on simple EQ boosts or exciter filters, UnCodec operates in the **2D complex time-frequency domain** using sub-harmonic conditioning and tonal/stochastic separation to rebuild missing high frequencies, stereo imaging, and transient sharpness.
+
+---
+
+## Pre-Trained Checkpoints (`models/`)
+
+The provided checkpoints in `models/` (`ytopus251-e100.pt`, `ytaac140-e100.pt`, `mp3-e100.pt`) were trained on **500+ true-lossless contemporary music tracks**.
+
+- Ready to use out of the box for modern pop, electronic, rock, and vocal-heavy mixes.
+- Want better results on specific domains? Try fine-tuning or training from scratch on **classical music, EDM, acoustic/jazz, or speech**.
+
+---
+
+## Key Features
+
+- **Targeted Codec Support:** Pre-configured pipelines and checkpoints for:
+  - **YouTube Opus (`251`)**: 128 kbps VBR Opus (`48 kHz`)
+  - **YouTube AAC (`140`)**: 128 kbps AAC-LC (`44.1 kHz`, ~15.85 kHz cutoff)
+  - **All-Rounder MP3**: CBR `64k–192k` (`libmp3lame`, Joint Stereo & L/R Stereo)
+- **True-Lossless Dataset Guard & Bandwidth Stretch:** Automatically detects transcoded ("fake lossless") sources (`< 18 kHz`) and skips them, while varispeed-stretching rolled-off CDs (e.g., `20 kHz`) to full `48 kHz` (`24 kHz` Nyquist) before codec degradation.
+- **Exact Sample-Level Alignment:** Uses zero-phase `400 Hz – 12 kHz` bandpass FFT cross-correlation with post-alignment verification (`verify_lag == 0`) so degraded and lossless pairs align to the exact sample.
+- **Click-Free Full-Track Inference:** Restores arbitrarily long audio files using 50%-overlapping Hann-windowed chunks with constant VRAM/RAM usage.
+- **Windows Batch Launchers:** Includes ready-to-use `.bat` scripts with drag-and-drop support.
+
+---
+
+## How It Works
+
+### 1. Mid/Side + 2D Complex Representation (`model.py`)
+Lossy codecs like Opus, AAC, and MP3 allocate bits asymmetrically between the **Mid** (`M = (L + R) / 2`) and **Side** (`S = (L - R) / 2`) channels—preserving Mid relatively well while heavily quantizing or discarding high-frequency Side details.
+- UnCodec converts stereo audio to **Mid/Side**, computes a `2048`-pt STFT (`hop = 512`), and applies `0.3` power-law complex compression (`|X|^0.3`) so quiet high-frequency harmonics remain clearly visible alongside loud bass.
+- **Sub-Harmonic Folding:** Lower-frequency Mid (`f/2` to `f/8`) and Side (`f/2` to `f/4`) magnitudes are linearly sampled and stacked alongside `[M_re, M_im, S_re, S_im]` and a normalized frequency coordinate channel (`14` channels total). This lets 2D convolutions directly inspect intact lower harmonic combs when reconstructing wiped-out high-frequency bands.
+
+### 2. 2D Complex Residual U-Net + Axial Attention (`model.py`)
+- **Encoder–Decoder:** A 4-level 2D Residual U-Net (~5.3M parameters) with GroupNorm, SiLU, Squeeze-and-Excitation channel attention, and bilinear upsampling.
+- **Axial Time-Frequency Attention:** The bottleneck applies Frequency-axis self-attention followed by Time-axis self-attention so high-frequency bands can globally reference lower fundamentals and temporal context.
+- **Dual Tonal + Pan-Correlated Stochastic Noise Head:**
+  - **Tonal Branch:** Predicts coherent, temporally steady complex residuals for synths, vocals, and acoustic overtones.
+  - **Stochastic Noise Branch:** Predicts a **Tonality Gate**, noise amplitude, and **Mid-Side Noise Correlation** (`rho` in `[-1, 1]`) to inject STFT-consistent unit noise (`z_S = rho * z_M + sqrt(1 - rho^2) * z_perp`). This restores crisp cymbals, breath, and air without leaking phantom noise into the opposite channel on hard-panned sounds.
+
+### 3. Dual-Domain Losses & Spectrogram GAN (`losses.py` / `discriminator.py`)
+- **Joint Mid/Side & Left/Right Supervision:** Losses are computed simultaneously in both **M/S** and **L/R** to prevent stereo phase cancellation and boundary seams:
+  - Compressed Complex STFT L1
+  - Multi-Resolution STFT (`512`–`8192` FFT) + 2D Spectral Gradients (`Δf`, `Δt`)
+  - Target-Tonality-Weighted Instantaneous Frequency Coherence Loss (enforces sinusoidal phase on tones without penalizing valid noise)
+  - Band Spectral Flatness Loss (distinguishes peaky harmonic bands from flat broadband noise)
+- **Multi-Resolution Spectrogram GAN (`--use-gan`):** After warmup epochs, two 4-scale 2D discriminators (one on M/S, one on L/R) sharpen high-frequency micro-texture using Hinge + Feature Matching loss.
+
+---
+
+## Repository Structure
+
+```text
+UnCodec/
+├── models/                     # Finalized checkpoints (ytopus251-e100.pt, ytaac140-e100.pt, mp3-e100.pt)
+├── 1_prepare_dataset.bat       # Build sample-aligned multi-codec training pairs
+├── 2_train.bat                 # Train / auto-resume model training
+├── 3.0_restore-train.bat       # Restore using checkpoints/best.pt, latest.pt, or custom .pt path
+├── 3.1_restore-opus.bat        # Restore using models/ytopus251-e100.pt
+├── 3.2_restore-aac.bat         # Restore using models/ytaac140-e100.pt
+├── 3.3_restore-mp3.bat         # Restore using models/mp3-e100.pt
+├── 4_make_test_audio.bat       # Create sample-aligned 48 kHz reference & degraded test WAVs
+├── audio_utils.py              # Mid/Side transforms, FFmpeg codec wrappers, cutoff stretch, sample aligner
+├── config.py                   # Audio, STFT, model, and training hyperparameters
+├── dataset.py                  # PyTorch Dataset with shared-memory RAM caching
+├── discriminator.py            # Multi-Resolution 2D Spectrogram Discriminator
+├── losses.py                   # Dual-domain M/S + L/R tonal-aware restoration losses
+├── model.py                    # MSComplexResUNet2D architecture
+├── prepare_dataset.py          # Parallel dataset preparation & alignment verification
+├── restore.py                  # Overlap-add inference script
+├── train.py                    # AMP training loop with auto-resume & validation exports
+└── example.wav                 # Sample audio file
+```
+
+---
+
+## Installation
+
+### Prerequisites
+1. **Python 3.10+** (64-bit)
+2. **FFmpeg** installed and added to your system `PATH` (must include `libopus` and `libmp3lame`):
+   - **Windows:** `winget install Gyan.FFmpeg` (or download from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) and add `bin\` to `PATH`)
+   - **Linux (Ubuntu/Debian):** `sudo apt update && sudo apt install ffmpeg`
+   - **macOS:** `brew install ffmpeg`
+
+Verify FFmpeg works:
+```bash
+ffmpeg -version
+```
+
+---
+
+### Step 1: Create the Virtual Environment (`venv`)
+The Windows `.bat` launchers expect a `venv` folder in the **root directory** of the repository.
+
+**Windows (Command Prompt / PowerShell):**
+```bat
+git clone https://github.com/SmezMorePrakezz/UnCodec.git
+cd UnCodec
+python -m venv venv
+venv\Scripts\activate
+python -m pip install --upgrade pip
+```
+
+**Linux / macOS:**
+```bash
+git clone https://github.com/SmezMorePrakezz/UnCodec.git
+cd UnCodec
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+---
+
+### Step 2: Install PyTorch (Choose GPU or CPU)
+
+#### Option A: GPU Users (NVIDIA CUDA — Recommended)
+Install PyTorch with CUDA support (check [pytorch.org](https://pytorch.org/get-started/locally/) if you need a specific CUDA version for your driver):
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+```
+Verify GPU detection:
+```bash
+python -c "import torch; print('CUDA available:', torch.cuda.is_available(), '| Device:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
+
+#### Option B: CPU-Only Users
+If you do not have an NVIDIA GPU (inference works on CPU, though slower; training is strongly recommended on GPU):
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+---
+
+### Step 3: Install Remaining Dependencies
+With `venv` still activated:
+```bash
+pip install numpy scipy soundfile tqdm
+```
+
+---
+
+## Usage
+
+### Restoring Audio (Windows `.bat` Workflow)
+Double-click the launcher for your source format and drag-and-drop your audio file:
+- **`3.1_restore-opus.bat`** — For YouTube Opus (`251` / `.webm` / `.opus`)
+- **`3.2_restore-aac.bat`** — For YouTube AAC (`140` / `.m4a` / `.aac`)
+- **`3.3_restore-mp3.bat`** — For MP3 files (`.mp3`)
+- **`3.0_restore-train.bat`** — Lets you pick `checkpoints\best.pt`, `latest.pt`, or any custom `.pt` file
+
+Output files are saved as **48 kHz 24-bit WAV** prefixed with the checkpoint epoch (e.g., `ep100_song_restored.wav`).
+
+### Restoring Audio (CLI / Linux / macOS)
+```bash
+python restore.py --input path/to/audio.m4a --output restored.wav --checkpoint models/ytaac140-e100.pt
+```
+
+### Creating Test Pairs (`4_make_test_audio.bat`)
+Double-click **`4_make_test_audio.bat`** and drop in any lossless track (such as `example.wav`) to generate a sample-aligned `48 kHz` reference WAV and degraded WAV (`yt_opus251`, `yt_aac140`, or custom CBR `mp3`) for side-by-side A/B testing.
+
+---
+
+## Training Your Own Model
+
+1. **Prepare Dataset (`1_prepare_dataset.bat` or CLI):**
+   Put clean, **true-lossless** `.wav` / `.flac` files in a folder (avoid MP3-to-FLAC transcodes):
+   ```bash
+   python prepare_dataset.py --source ./raw_lossless --out ./dataset_multicodec --codecs yt_aac140 yt_opus251 mp3
+   ```
+
+2. **Train (`2_train.bat` or CLI):**
+   ```bash
+   python train.py --dataset ./dataset_multicodec --checkpoints ./checkpoints --epochs 100 --batch-size 4 --workers 4 --use-gan --gan-start-epoch 15
+   ```
+   - Training automatically resumes from `checkpoints/latest.pt` (or `best.pt`) if you run the same command again. Pass `--fresh` to start over from Epoch 1.
+   - Validation audio snippets (`epXXX_opus.wav`, `epXXX_restored.wav`, `epXXX_target.wav`) are exported to `checkpoints/val_samples/` every 5 epochs.
+
+---
+
+### Preparing a Custom Dataset Manually (Other Codecs)
+
+If you want to experiment with codecs not built into `1_prepare_dataset.bat` (e.g., Ogg Vorbis, HE-AAC, QAAC, ATRAC, WMA, etc.), you can generate the WAV pairs using any external encoder/script as long as your dataset follows this structure:
+
+```text
+my_custom_dataset/
+├── train/
+│   ├── target/
+│   │   ├── 00001_trackA.wav
+│   │   └── 00002_trackB.wav
+│   └── degraded/
+│       ├── 00001_trackA__vorbis96.wav   # Double underscore '__' links to 00001_trackA.wav
+│       ├── 00001_trackA__heaac64.wav    # Multiple degraded codecs can share 1 target file
+│       └── 00002_trackB.wav             # 1-to-1 matching without '__' also works
+└── val/                                 # Keep ~10% of tracks here for validation
+    ├── target/
+    │   └── 00003_valTrack.wav
+    └── degraded/
+        └── 00003_valTrack__vorbis96.wav
+```
+
+**Important Rules for Custom Datasets:**
+1. **Format:** Every WAV in both `target/` and `degraded/` must be **48,000 Hz, 2-channel Stereo** (24-bit PCM or 32-bit float recommended).
+2. **Filename Matching:** Either use the exact same filename in `degraded/` and `target/`, or use `<target_stem>__<codec_tag>.wav` (everything before the double underscore `__` must match the target filename).
+3. **Zero Sample Offset & Matching Length:** External encoders often add priming/padding samples at the start or end. Every `degraded` WAV **must be sample-aligned and trimmed/padded to the exact same sample count** as its `target` WAV—otherwise the model will learn to shift audio or smear transients.
+   *(Tip: You can reuse `sample_align_pair()` from `audio_utils.py` in your own script to align pairs automatically.)*
+4. **Verify Your Custom Dataset:** Before training, run the built-in alignment checker to confirm every pair has `lag = 0` and matching sample length:
+   ```bash
+   python prepare_dataset.py --out ./my_custom_dataset --verify-only
+   ```
