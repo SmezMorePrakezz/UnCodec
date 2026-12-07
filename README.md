@@ -10,10 +10,46 @@ Instead of relying on simple EQ boosts or exciter filters, UnCodec operates in t
 
 ## Pre-Trained Checkpoints (`models/`)
 
-The provided checkpoints in `models/` (`ytopus251-e100.pt`, `ytaac140-e100.pt`, `mp3-e100.pt`) were trained on **500+ true-lossless contemporary music tracks**.
+All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://huggingface.co/Smez/UnCodec/tree/main)) and were trained for 100 epochs on **500+ true-lossless contemporary music tracks**.
 
-- Ready to use out of the box for modern pop, electronic, rock, and vocal-heavy mixes.
-- Want better results on specific domains? Try fine-tuning or training from scratch on **classical music, EDM, acoustic/jazz, or speech**.
+| Checkpoint | Target Codec | Download | Local Path | Windows Launcher |
+| :--- | :--- | :--- | :--- | :--- |
+| `ytopus251-e100.pt` | YouTube Opus (`251`, 128 kbps VBR) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt) | `models/ytopus251-e100.pt` | `3.1_restore-opus.bat` |
+| `ytaac140-e100.pt` | YouTube AAC (`140`, 128 kbps LC) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt) | `models/ytaac140-e100.pt` | `3.2_restore-aac.bat` |
+| `mp3-e100.pt` | CBR MP3 (`64k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt) | `models/mp3-e100.pt` | `3.3_restore-mp3.bat` |
+
+### How to Install the Checkpoints
+
+**Option 1: Manual Download**
+1. Create a `models` folder inside your `UnCodec` root directory (if it doesn't exist).
+2. Download the `.pt` files from the table above and place them inside `UnCodec/models/` so your folder looks like:
+   ```text
+   UnCodec/
+   └── models/
+       ├── ytopus251-e100.pt
+       ├── ytaac140-e100.pt
+       └── mp3-e100.pt
+   ```
+
+**Option 2: Command Line (`curl`)**
+
+*Windows (Command Prompt):*
+```bat
+if not exist models mkdir models
+curl -L -o models\ytopus251-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt
+curl -L -o models\ytaac140-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt
+curl -L -o models\mp3-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt
+```
+
+*Linux / macOS:*
+```bash
+mkdir -p models
+curl -L -o models/ytopus251-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt
+curl -L -o models/ytaac140-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt
+curl -L -o models/mp3-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt
+```
+
+> **Want to specialize on a different genre?** These checkpoints are tuned for modern pop, electronic, rock, and vocal-heavy mixes. You can fine-tune them or train from scratch on **classical music, EDM, acoustic/jazz, or speech**.
 
 ---
 
