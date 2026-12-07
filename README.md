@@ -90,6 +90,45 @@ Lossy codecs like Opus, AAC, and MP3 allocate bits asymmetrically between the **
 
 ---
 
+## Examples & Spectrogram Comparison
+
+All examples below are generated from the same reference track (`example/`) using the 100-epoch checkpoints. Click any **WAV** link to download and A/B listen locally.
+
+### Reference (48 kHz Lossless)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Lossless Reference** | ![Reference LR](example/example_1_ref_48k_spec_LR.jpg) | ![Reference MS](example/example_1_ref_48k_spec_MS.jpg) | [Download WAV](example/example_1_ref_48k.wav) |
+
+---
+
+### YouTube Opus (`251` — 128 kbps VBR)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`yt_opus251`)** | ![Opus 251 Degraded LR](example/example_2_yt_opus251_48k_spec_LR.jpg) | ![Opus 251 Degraded MS](example/example_2_yt_opus251_48k_spec_MS.jpg) | [Download WAV](example/example_2_yt_opus251_48k.wav) |
+| **Restored (`ytopus251-e100.pt`)** | ![Opus 251 Restored LR](example/ep100_example_2_yt_opus251_48k_restored_spec_LR.jpg) | ![Opus 251 Restored MS](example/ep100_example_2_yt_opus251_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_yt_opus251_48k_restored.wav) |
+
+---
+
+### YouTube AAC (`140` — 128 kbps LC)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`yt_aac140`)** | ![AAC 140 Degraded LR](example/example_2_yt_aac140_48k_spec_LR.jpg) | ![AAC 140 Degraded MS](example/example_2_yt_aac140_48k_spec_MS.jpg) | [Download WAV](example/example_2_yt_aac140_48k.wav) |
+| **Restored (`ytaac140-e100.pt`)** | ![AAC 140 Restored LR](example/ep100_example_2_yt_aac140_48k_restored_spec_LR.jpg) | ![AAC 140 Restored MS](example/ep100_example_2_yt_aac140_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_yt_aac140_48k_restored.wav) |
+
+---
+
+### MP3 (`64 kbps` CBR, Joint Stereo, `q=0`)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`mp3 64k`)** | ![MP3 64k Degraded LR](example/example_2_mp3_64k_js_q0_48k_spec_LR.jpg) | ![MP3 64k Degraded MS](example/example_2_mp3_64k_js_q0_48k_spec_MS.jpg) | [Download WAV](example/example_2_mp3_64k_js_q0_48k.wav) |
+| **Restored (`mp3-e100.pt`)** | ![MP3 64k Restored LR](example/ep100_example_2_mp3_64k_js_q0_48k_restored_spec_LR.jpg) | ![MP3 64k Restored MS](example/ep100_example_2_mp3_64k_js_q0_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_mp3_64k_js_q0_48k_restored.wav) |
+
+---
+
 ## Repository Structure
 
 ```text
