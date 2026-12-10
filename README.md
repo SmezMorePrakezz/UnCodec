@@ -29,7 +29,8 @@ All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://h
    └── models/
        ├── ytopus251-e100.pt
        ├── ytaac140-e100.pt
-       └── mp3-e100.pt
+       ├── mp3-e100.pt
+       └── aaclc-e100.pt
    ```
 
 **Option 2: Command Line (`curl`)**
