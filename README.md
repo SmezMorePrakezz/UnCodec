@@ -17,6 +17,7 @@ All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://h
 | `ytopus251-e100.pt` | YouTube Opus (`251`, 128 kbps VBR) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt) | `models/ytopus251-e100.pt` | `3.1_restore-opus.bat` |
 | `ytaac140-e100.pt` | YouTube AAC (`140`, 128 kbps LC) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt) | `models/ytaac140-e100.pt` | `3.2_restore-aac.bat` |
 | `mp3-e100.pt` | CBR MP3 (`64k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt) | `models/mp3-e100.pt` | `3.3_restore-mp3.bat` |
+| `aaclc-e100.pt` | AAC-LC (`32k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/blob/main/models/aaclc-e100.pt) | `models/aaclc-e100.pt` | `3.4_restore-aaclc.bat` |
 
 ### How to Install the Checkpoints
 
