@@ -1,13 +1,13 @@
 @echo off
 pushd "%~dp0"
 
-if not exist "venv\Scripts\activate.bat" (
-    echo [ERROR] Virtual environment not found at "%~dp0venv"
+if not exist "venv\Scripts\python.exe" (
+    echo [ERROR] Virtual environment Python not found at "%~dp0venv\Scripts\python.exe"
     pause
     popd
     exit /b 1
 )
-call "venv\Scripts\activate.bat"
+if exist "venv\Scripts\activate.bat" call "venv\Scripts\activate.bat"
 
 set "CKPT_PATH=models\aaclc-e100.pt"
 if not exist "%CKPT_PATH%" (
@@ -20,7 +20,7 @@ if not exist "%CKPT_PATH%" (
 :ask_input
 echo.
 set "INPUT_FILE="
-set /p "INPUT_FILE=Drag & drop input audio file (.mp3/.wav/.flac): "
+set /p "INPUT_FILE=Drag & drop input audio file (.m4a/.wav/.flac): "
 if not defined INPUT_FILE goto :ask_input
 set "INPUT_FILE=%INPUT_FILE:"=%"
 if "%INPUT_FILE%"=="" goto :ask_input
@@ -40,7 +40,7 @@ if "%OUTPUT_FILE%"=="" set "OUTPUT_FILE=%DEFAULT_OUT%"
 
 echo.
 echo Restoring "%INPUT_FILE%" using "%CKPT_PATH%"...
-python restore.py --input "%INPUT_FILE%" --output "%OUTPUT_FILE%" --checkpoint "%CKPT_PATH%"
+"venv\Scripts\python.exe" restore.py --input "%INPUT_FILE%" --output "%OUTPUT_FILE%" --checkpoint "%CKPT_PATH%"
 
 echo.
 if errorlevel 1 (

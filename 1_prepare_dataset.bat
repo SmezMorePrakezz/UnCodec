@@ -27,10 +27,10 @@ set "OUT_DIR=%OUT_DIR:"=%"
 if "%OUT_DIR%"=="" set "OUT_DIR=dataset_multicodec"
 
 echo.
-echo Focused codecs: yt_aac140   yt_opus251   mp3
-set "CODECS=yt_aac140 yt_opus251 mp3"
-set /p "CODECS=Space-separated codecs [Enter for all 3]: "
-if "%CODECS%"=="" set "CODECS=yt_aac140 yt_opus251 mp3"
+echo Available codecs: yt_aac140   yt_opus251   mp3   aac_lc   vorbis   psx_xa
+set "CODECS=psx_xa"
+set /p "CODECS=Space-separated codecs [Enter for 'psx_xa']: "
+if "%CODECS%"=="" set "CODECS=psx_xa"
 
 echo.
 echo Running dataset preparation...

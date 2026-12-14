@@ -15,6 +15,20 @@ def check_ffmpeg() -> None:
         raise RuntimeError(
             "FFmpeg not found in PATH. Please install FFmpeg with libopus and libmp3lame."
         )
+        
+def find_psxavenc() -> Optional[str]:
+    """Looks for psxavenc.exe in the project folder, current working dir, or PATH."""
+    script_dir = Path(__file__).resolve().parent
+    candidates = [
+        script_dir / "psxavenc.exe",
+        script_dir / "psxavenc",
+        Path.cwd() / "psxavenc.exe",
+        Path.cwd() / "psxavenc",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return str(p)
+    return shutil.which("psxavenc.exe") or shutil.which("psxavenc")
 
 
 def lr_to_ms(audio_lr: np.ndarray) -> np.ndarray:
@@ -191,6 +205,46 @@ def _build_codec_encode_args(
                        weighted random q 0-9, natural bitrate-dictated cutoff)
     """
     spec = codec_spec.strip().lower()
+    
+    if spec.startswith("aac_lc:"):
+        bitrate = spec.split(":", 1)[1].strip() or "128k"
+        if bitrate.isdigit():
+            bitrate += "k"
+        return "m4a", [
+            "-c:a", "aac", "-profile:a", "aac_low",
+            "-b:a", bitrate,
+            "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
+        ], f"aac_lc_{bitrate}"
+
+    if spec == "aac_lc":
+        if seed is None:
+            return "m4a", [
+                "-c:a", "aac", "-profile:a", "aac_low",
+                "-b:a", "128k",
+                "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
+            ], "aac_lc_128k"
+
+        rng = random.Random(seed)
+        bitrate_k = rng.randint(32, 192)
+        sr_out = rng.choices([44100, 48000], weights=[75, 25], k=1)[0]
+        coder = rng.choices(["twoloop", "fast"], weights=[75, 25], k=1)[0]
+        ms_mode = rng.choices(["-1", "1", "0"], weights=[70, 15, 15], k=1)[0]
+        is_mode = rng.choices(["1", "0"], weights=[80, 20], k=1)[0]
+        pns_mode = rng.choices(["1", "0"], weights=[75, 25], k=1)[0]
+        tns_mode = rng.choices(["1", "0"], weights=[85, 15], k=1)[0]
+
+        return "m4a", [
+            "-c:a", "aac", "-profile:a", "aac_low",
+            "-b:a", f"{bitrate_k}k",
+            "-aac_coder", coder,
+            "-aac_ms", ms_mode,
+            "-aac_is", is_mode,
+            "-aac_pns", pns_mode,
+            "-aac_tns", tns_mode,
+            "-ar", str(sr_out),
+            "-ac", "2",
+            "-movflags", "+faststart",
+        ], f"{bitrate_k}k,{sr_out},{coder},ms={ms_mode},is={is_mode},pns={pns_mode},tns={tns_mode}"
 
     if spec == "yt_opus251":
         return "webm", [
@@ -200,11 +254,27 @@ def _build_codec_encode_args(
         ], "opus128k"
 
     if spec == "yt_aac140":
+        if seed is None:
+            return "m4a", [
+                "-c:a", "aac", "-profile:a", "aac_low",
+                "-b:a", "128k", "-cutoff", "15500",
+                "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
+            ], "aac128k@15.8k"
+
+        rng = random.Random(seed)
+        bitrate_k = rng.randint(112, 160)
+        cutoff_hz = rng.randint(14000, 17000)
+        coder = rng.choices(["twoloop", "fast"], weights=[75, 25], k=1)[0]
+        pns = rng.choices(["1", "0"], weights=[75, 25], k=1)[0]
+
         return "m4a", [
             "-c:a", "aac", "-profile:a", "aac_low",
-            "-b:a", "128k", "-cutoff", "15500",
+            "-b:a", f"{bitrate_k}k",
+            "-cutoff", str(cutoff_hz),
+            "-aac_coder", coder,
+            "-aac_pns", pns,
             "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
-        ], "aac128k@15.8k"
+        ], f"{bitrate_k}k,cut={cutoff_hz},{coder},pns={pns}"
 
     if spec.startswith("mp3:"):
         parts = [p.strip() for p in spec[4:].split(",")]
@@ -224,11 +294,145 @@ def _build_codec_encode_args(
             "-ar", "44100",
             "-ac", "2",
         ], f"{bitrate},q={q_val},js={joint_stereo}"
+    if spec.startswith("vorbis:"):
+        param = spec.split(":", 1)[1].strip() or "q3"
+        if param.startswith("q"):
+            rate_args = ["-q:a", param[1:]]
+            sr_out = 44100
+        else:
+            if param.isdigit():
+                param += "k"
+            rate_args = ["-b:a", param]
+            br_num = int(param[:-1]) if param[:-1].isdigit() else 128
+            sr_out = 32000 if br_num < 48 else 44100
+        return "ogg", [
+            "-c:a", "libvorbis", *rate_args, "-ar", str(sr_out), "-ac", "2"
+        ], f"vorbis_{param}"
+
+    if spec == "vorbis":
+        if seed is None:
+            return "ogg", [
+                "-c:a", "libvorbis", "-q:a", "3", "-ar", "44100", "-ac", "2"
+            ], "vorbis_q3"
+
+        rng = random.Random(seed)
+        iblock = 0.0 if rng.random() < 0.5 else round(rng.uniform(-15.0, -0.5), 1)
+
+        if rng.random() < 0.6:
+            q_val = round(rng.uniform(-1.0, 9.0), 1)
+            sr_out = rng.choices([44100, 48000], weights=[75, 25], k=1)[0]
+            rate_args = ["-q:a", str(q_val)]
+            tag = f"q={q_val}"
+        else:
+            bitrate_k = rng.randint(32, 320)
+            sr_out = 32000 if bitrate_k < 48 else rng.choices([44100, 48000], weights=[75, 25], k=1)[0]
+            rate_args = ["-b:a", f"{bitrate_k}k"]
+            tag = f"{bitrate_k}k"
+
+        return "ogg", [
+            "-c:a", "libvorbis",
+            *rate_args,
+            "-iblock", str(iblock),
+            "-ar", str(sr_out),
+            "-ac", "2",
+        ], f"{tag},{sr_out},ib={iblock}"
 
     raise ValueError(
         f"Unsupported codec '{codec_spec}'. "
-        "Allowed codecs: yt_aac140, yt_opus251, mp3"
+        "Allowed codecs: yt_aac140, yt_opus251, mp3, aac_lc, vorbis, psx_xa"
     )
+
+
+def _roundtrip_psx_xa(
+    canonical_wav_path: Path,
+    decoded_wav_path: Path,
+    codec_spec: str,
+    target_sr: int = 48000,
+    ffmpeg_threads: int = 0,
+    seed: Optional[int] = None,
+) -> str:
+    if ":" in codec_spec:
+        xa_sr = int(codec_spec.split(":", 1)[1].strip() or "37800")
+    elif seed is None:
+        xa_sr = 37800
+    else:
+        rng = random.Random(seed)
+        xa_sr = rng.choices([37800, 18900], weights=[85, 15], k=1)[0]
+
+    psxavenc_bin = find_psxavenc()
+    decoded_wav_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_dir = Path(tmpdir)
+        prep_wav = tmp_dir / "prep_xa.wav"
+
+        # Resample cleanly to 37800 Hz or 18900 Hz 16-bit PCM before ADPCM encoding
+        prep_cmd = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-threads", str(ffmpeg_threads),
+            "-i", str(canonical_wav_path),
+            "-ac", "2",
+            "-af", f"aresample=resampler=soxr:precision=28:cutoff=0.96:cheby=1:osr={xa_sr}",
+            "-ar", str(xa_sr),
+            "-c:a", "pcm_s16le",
+            str(prep_wav),
+        ]
+        subprocess.run(prep_cmd, check=True)
+
+        if psxavenc_bin is not None:
+            xa_path = tmp_dir / "encoded.xa"
+            enc_cmd = [
+                psxavenc_bin,
+                "-t", "xacd",
+                "-f", str(xa_sr),
+                "-b", "4",
+                "-c", "2",
+                str(prep_wav),
+                str(xa_path),
+            ]
+            subprocess.run(enc_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+            dec_cmd = [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-threads", str(ffmpeg_threads),
+                "-f", "psxstr",
+                "-i", str(xa_path),
+                "-af", f"aresample=resampler=soxr:precision=28:cutoff=0.96:cheby=1:osr={target_sr}",
+                "-ar", str(target_sr),
+                "-ac", "2",
+                "-c:a", "pcm_s24le",
+                str(decoded_wav_path),
+            ]
+            subprocess.run(dec_cmd, check=True)
+            return f"psxavenc,{xa_sr}Hz,4bit"
+
+        # Fallback if psxavenc.exe is not found: FFmpeg 4-bit block ADPCM
+        rng_fb = random.Random(seed)
+        adpcm_codec = rng_fb.choices(["adpcm_ms", "adpcm_ima_wav"], weights=[70, 30], k=1)[0]
+        adpcm_wav = tmp_dir / "adpcm_fb.wav"
+        enc_fb = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-threads", str(ffmpeg_threads),
+            "-i", str(prep_wav),
+            "-c:a", adpcm_codec,
+            "-ar", str(xa_sr),
+            "-ac", "2",
+            str(adpcm_wav),
+        ]
+        subprocess.run(enc_fb, check=True)
+
+        dec_fb = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-threads", str(ffmpeg_threads),
+            "-i", str(adpcm_wav),
+            "-af", f"aresample=resampler=soxr:precision=28:cutoff=0.96:cheby=1:osr={target_sr}",
+            "-ar", str(target_sr),
+            "-ac", "2",
+            "-c:a", "pcm_s24le",
+            str(decoded_wav_path),
+        ]
+        subprocess.run(dec_fb, check=True)
+        return f"fallback:{adpcm_codec},{xa_sr}Hz"
 
 
 def roundtrip_lossy_codec(
@@ -239,6 +443,17 @@ def roundtrip_lossy_codec(
     ffmpeg_threads: int = 0,
     seed: Optional[int] = None,
 ) -> str:
+    spec_l = codec_spec.strip().lower()
+    if spec_l == "psx_xa" or spec_l.startswith("psx_xa:"):
+        return _roundtrip_psx_xa(
+            canonical_wav_path,
+            decoded_wav_path,
+            codec_spec=spec_l,
+            target_sr=target_sr,
+            ffmpeg_threads=ffmpeg_threads,
+            seed=seed,
+        )
+
     decoded_wav_path.parent.mkdir(parents=True, exist_ok=True)
     ext, enc_args, detail = _build_codec_encode_args(codec_spec, seed=seed)
 

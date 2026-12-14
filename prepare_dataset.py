@@ -11,6 +11,7 @@ from tqdm import tqdm
 
 from audio_utils import (
     check_ffmpeg,
+    find_psxavenc,
     prepare_fullband_48k_target,
     roundtrip_lossy_codec,
     sample_align_pair,
@@ -19,7 +20,7 @@ from audio_utils import (
 from config import AudioConfig
 
 LOSSLESS_EXTS = {".wav", ".flac", ".aiff", ".aif", ".wv"}
-ALLOWED_CODECS = {"yt_aac140", "yt_opus251", "mp3"}
+ALLOWED_CODECS = {"yt_aac140", "yt_opus251", "mp3", "aac_lc", "vorbis", "psx_xa"}
 
 
 def _sanitize_tag(codec_spec: str) -> str:
@@ -148,7 +149,7 @@ def prepare_dataset(
     cfg: AudioConfig,
     codecs: List[str],
     workers: int,
-    min_corr: float = 0.85,
+    min_corr: float = 0.70,
     min_cutoff_hz: float = 18000.0,
     enable_stretch: bool = True,
 ) -> None:
@@ -156,6 +157,13 @@ def prepare_dataset(
     for c in codecs:
         if c.strip().lower() not in ALLOWED_CODECS:
             raise ValueError(f"Unsupported codec '{c}'. Allowed: {sorted(ALLOWED_CODECS)}")
+
+    if any(c.strip().lower() == "psx_xa" for c in codecs):
+        psx_bin = find_psxavenc()
+        if psx_bin:
+            print(f"CD-XA encoder: using psxavenc ({psx_bin})")
+        else:
+            print("[WARN] psxavenc.exe not found; using FFmpeg adpcm_ms/adpcm_ima_wav fallback.")
 
     files = sorted(
         p for p in source_dir.rglob("*")
@@ -206,7 +214,7 @@ if __name__ == "__main__":
         "--codecs",
         nargs="+",
         default=["yt_aac140", "yt_opus251", "mp3"],
-        help="Allowed: yt_aac140 yt_opus251 mp3",
+        help="Allowed: yt_aac140 yt_opus251 mp3 aac_lc vorbis psx_xa",
     )
     parser.add_argument("--min-cutoff", type=float, default=18000.0, help="Skip files with cutoff below Hz")
     parser.add_argument("--no-cutoff-stretch", action="store_true", help="Disable 48kHz cutoff stretch")
