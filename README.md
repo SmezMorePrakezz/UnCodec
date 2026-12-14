@@ -17,20 +17,24 @@ All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://h
 | `ytopus251-e100.pt` | YouTube Opus (`251`, 128 kbps VBR) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt) | `models/ytopus251-e100.pt` | `3.1_restore-opus.bat` |
 | `ytaac140-e100.pt` | YouTube AAC (`140`, 128 kbps LC) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt) | `models/ytaac140-e100.pt` | `3.2_restore-aac.bat` |
 | `mp3-e100.pt` | CBR MP3 (`64k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt) | `models/mp3-e100.pt` | `3.3_restore-mp3.bat` |
-| `aaclc-e100.pt` | AAC-LC (`32k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/blob/main/models/aaclc-e100.pt) | `models/aaclc-e100.pt` | `3.4_restore-aaclc.bat` |
+| `aaclc-e100.pt` | AAC-LC (`32k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/aaclc-e100.pt) | `models/aaclc-e100.pt` | `3.4_restore-aaclc.bat` |
+| `vorbis-e100.pt` | OGG Vorbis (`32k–320k`, VBR & Managed) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/vorbis-e100.pt) | `models/vorbis-e100.pt` | `3.5_restore-vorbis.bat` |
+| `psx_xa-e100.pt` | PlayStation CD-XA (`37.8k / 18.9k`, 4-bit ADPCM) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/psx_xa-e100.pt) | `models/psx_xa-e100.pt` | `3.6_restore-psx_xa.bat` |
 
 ### How to Install the Checkpoints
 
 **Option 1: Manual Download**
 1. Create a `models` folder inside your `UnCodec` root directory (if it doesn't exist).
-2. Download the `.pt` files from the table above and place them inside `UnCodec/models/` so your folder looks like:
+2. Download the `.pt` files you need from the table above and place them inside `UnCodec/models/` so your folder looks like:
    ```text
    UnCodec/
    └── models/
        ├── ytopus251-e100.pt
        ├── ytaac140-e100.pt
        ├── mp3-e100.pt
-       └── aaclc-e100.pt
+       ├── aaclc-e100.pt
+       ├── vorbis-e100.pt
+       └── psx_xa-e100.pt
    ```
 
 **Option 2: Command Line (`curl`)**
@@ -41,6 +45,9 @@ if not exist models mkdir models
 curl -L -o models\ytopus251-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt
 curl -L -o models\ytaac140-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt
 curl -L -o models\mp3-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt
+curl -L -o models\aaclc-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/aaclc-e100.pt
+curl -L -o models\vorbis-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/vorbis-e100.pt
+curl -L -o models\psx_xa-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/psx_xa-e100.pt
 ```
 
 *Linux / macOS:*
@@ -49,6 +56,9 @@ mkdir -p models
 curl -L -o models/ytopus251-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt
 curl -L -o models/ytaac140-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt
 curl -L -o models/mp3-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt
+curl -L -o models/aaclc-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/aaclc-e100.pt
+curl -L -o models/vorbis-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/vorbis-e100.pt
+curl -L -o models/psx_xa-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/psx_xa-e100.pt
 ```
 
 > **Want to specialize on a different genre?** These checkpoints are tuned for modern pop, electronic, rock, and vocal-heavy mixes. You can fine-tune them or train from scratch on **classical music, EDM, acoustic/jazz, or speech**.
@@ -128,6 +138,33 @@ All examples below are generated from the same reference track (`example/`) usin
 | :--- | :---: | :---: | :---: |
 | **Degraded (`mp3 64k`)** | ![MP3 64k Degraded LR](example/example_2_mp3_64k_js_q0_48k_spec_LR.jpg) | ![MP3 64k Degraded MS](example/example_2_mp3_64k_js_q0_48k_spec_MS.jpg) | [Download WAV](example/example_2_mp3_64k_js_q0_48k.wav) |
 | **Restored (`mp3-e100.pt`)** | ![MP3 64k Restored LR](example/ep100_example_2_mp3_64k_js_q0_48k_restored_spec_LR.jpg) | ![MP3 64k Restored MS](example/ep100_example_2_mp3_64k_js_q0_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_mp3_64k_js_q0_48k_restored.wav) |
+
+---
+
+### AAC-LC (`64 kbps`)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`aac_lc 64k`)** | ![AAC-LC 64k Degraded LR](example/example_2_aac_lc_64k_48k_spec_LR.jpg) | ![AAC-LC 64k Degraded MS](example/example_2_aac_lc_64k_48k_spec_MS.jpg) | [Download WAV](example/example_2_aac_lc_64k_48k.wav) |
+| **Restored (Epoch 100)** | ![AAC-LC 64k Restored LR](example/ep100_example_2_aac_lc_64k_48k_restored_spec_LR.jpg) | ![AAC-LC 64k Restored MS](example/ep100_example_2_aac_lc_64k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_aac_lc_64k_48k_restored.wav) |
+
+---
+
+### OGG Vorbis (`128 kbps`)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`vorbis 128k`)** | ![Vorbis 128k Degraded LR](example/example_2_vorbis_128k_48k_spec_LR.jpg) | ![Vorbis 128k Degraded MS](example/example_2_vorbis_128k_48k_spec_MS.jpg) | [Download WAV](example/example_2_vorbis_128k_48k.wav) |
+| **Restored (Epoch 100)** | ![Vorbis 128k Restored LR](example/ep100_example_2_vorbis_128k_48k_restored_spec_LR.jpg) | ![Vorbis 128k Restored MS](example/ep100_example_2_vorbis_128k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_vorbis_128k_48k_restored.wav) |
+
+---
+
+### PlayStation CD-XA (`37,800 Hz`, 4-bit ADPCM)
+
+| Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
+| :--- | :---: | :---: | :---: |
+| **Degraded (`psx_xa 37800`)** | ![PSX CD-XA Degraded LR](example/example_2_psx_xa_37800_48k_spec_LR.jpg) | ![PSX CD-XA Degraded MS](example/example_2_psx_xa_37800_48k_spec_MS.jpg) | [Download WAV](example/example_2_psx_xa_37800_48k.wav) |
+| **Restored (Epoch 100)** | ![PSX CD-XA Restored LR](example/ep100_example_2_psx_xa_37800_48k_restored_spec_LR.jpg) | ![PSX CD-XA Restored MS](example/ep100_example_2_psx_xa_37800_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_psx_xa_37800_48k_restored.wav) |
 
 ---
 
