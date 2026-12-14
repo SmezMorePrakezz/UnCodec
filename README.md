@@ -1,10 +1,10 @@
 # UnCodec
 
-**UnCodec** is an AI audio restoration tool that reconstructs lossy compressed audio—specifically **YouTube Opus (`251`)**, **YouTube AAC (`140`)**, and **CBR MP3 (`64k–192k`)**—back into **48 kHz, 24-bit stereo WAV**.
+**UnCodec** is an AI audio restoration tool that reconstructs lossy compressed and low-bitdepth audio—covering **YouTube Opus (`251`)**, **YouTube AAC (`140`)**, **CBR MP3 (`64k–192k`)**, **AAC-LC (`32k–192k`)**, **OGG Vorbis (`32k–320k`)**, and **PlayStation CD-XA (`4-bit ADPCM`)**—back into **48 kHz, 24-bit stereo WAV**.
 
-> **Origin & Versatility:** UnCodec was originally designed specifically to restore **YouTube 128 kbps Opus (`251`)**. Because its **Mid/Side + Left/Right** architecture directly mirrors how perceptual codecs allocate and quantize stereo information, it turned out to generalize naturally to other **Joint-Stereo-dependent codecs** (like AAC and MP3). If you want to target other lossy codecs (such as Ogg Vorbis or other bitrates), you are encouraged to experiment with preparing datasets and training on them!
+> **Origin & Versatility:** UnCodec was originally designed specifically to restore **YouTube 128 kbps Opus (`251`)**. Because its **Mid/Side + Left/Right** architecture directly mirrors how perceptual codecs allocate and quantize stereo information—and works as a 2D complex denoiser + bandwidth extender—it proved effective across other **Joint-Stereo codecs** (AAC, MP3, Vorbis) as well as **non-joint-stereo ADPCM** (PlayStation CD-XA). You are encouraged to experiment with preparing datasets and training on additional codecs or genres!
 
-Instead of relying on simple EQ boosts or exciter filters, UnCodec operates in the **2D complex time-frequency domain** using sub-harmonic conditioning and tonal/stochastic separation to rebuild missing high frequencies, stereo imaging, and transient sharpness.
+Instead of relying on simple EQ boosts or exciter filters, UnCodec operates in the **2D complex time-frequency domain** using sub-harmonic conditioning and tonal/stochastic separation to rebuild missing high frequencies, remove quantization noise, and restore stereo imaging and transient sharpness.
 
 ---
 
@@ -15,9 +15,9 @@ All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://h
 | Checkpoint | Target Codec | Download | Local Path | Windows Launcher |
 | :--- | :--- | :--- | :--- | :--- |
 | `ytopus251-e100.pt` | YouTube Opus (`251`, 128 kbps VBR) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytopus251-e100.pt) | `models/ytopus251-e100.pt` | `3.1_restore-opus.bat` |
-| `ytaac140-e100.pt` | YouTube AAC (`140`, 128 kbps LC) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt) | `models/ytaac140-e100.pt` | `3.2_restore-aac.bat` |
+| `ytaac140-e100.pt` | YouTube AAC (`140`, ~112–160k LC) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/ytaac140-e100.pt) | `models/ytaac140-e100.pt` | `3.2_restore-aac.bat` |
 | `mp3-e100.pt` | CBR MP3 (`64k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/mp3-e100.pt) | `models/mp3-e100.pt` | `3.3_restore-mp3.bat` |
-| `aaclc-e100.pt` | AAC-LC (`32k–192k`, Joint & L/R Stereo) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/aaclc-e100.pt) | `models/aaclc-e100.pt` | `3.4_restore-aaclc.bat` |
+| `aaclc-e100.pt` | AAC-LC (`32k–192k`, varied encoder flags) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/aaclc-e100.pt) | `models/aaclc-e100.pt` | `3.4_restore-aaclc.bat` |
 | `vorbis-e100.pt` | OGG Vorbis (`32k–320k`, VBR & Managed) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/vorbis-e100.pt) | `models/vorbis-e100.pt` | `3.5_restore-vorbis.bat` |
 | `psx_xa-e100.pt` | PlayStation CD-XA (`37.8k / 18.9k`, 4-bit ADPCM) | [Download](https://huggingface.co/Smez/UnCodec/resolve/main/models/psx_xa-e100.pt) | `models/psx_xa-e100.pt` | `3.6_restore-psx_xa.bat` |
 
@@ -25,7 +25,7 @@ All pre-trained checkpoints are hosted on Hugging Face ([Smez/UnCodec](https://h
 
 **Option 1: Manual Download**
 1. Create a `models` folder inside your `UnCodec` root directory (if it doesn't exist).
-2. Download the `.pt` files you need from the table above and place them inside `UnCodec/models/` so your folder looks like:
+2. Download the `.pt` files you need from the table above and place them inside `UnCodec/models/`:
    ```text
    UnCodec/
    └── models/
@@ -61,19 +61,22 @@ curl -L -o models/vorbis-e100.pt https://huggingface.co/Smez/UnCodec/resolve/mai
 curl -L -o models/psx_xa-e100.pt https://huggingface.co/Smez/UnCodec/resolve/main/models/psx_xa-e100.pt
 ```
 
-> **Want to specialize on a different genre?** These checkpoints are tuned for modern pop, electronic, rock, and vocal-heavy mixes. You can fine-tune them or train from scratch on **classical music, EDM, acoustic/jazz, or speech**.
+> **Want to specialize on a different genre?** These checkpoints are tuned for modern pop, electronic, rock, and vocal-heavy mixes. You can fine-tune them or train from scratch on **classical music, EDM, acoustic/jazz, retro game soundtracks, or speech**.
 
 ---
 
 ## Key Features
 
-- **Targeted Codec Support:** Pre-configured pipelines and checkpoints for:
-  - **YouTube Opus (`251`)**: 128 kbps VBR Opus (`48 kHz`)
-  - **YouTube AAC (`140`)**: 128 kbps AAC-LC (`44.1 kHz`, ~15.85 kHz cutoff)
-  - **All-Rounder MP3**: CBR `64k–192k` (`libmp3lame`, Joint Stereo & L/R Stereo)
+- **6 Built-In Codec Pipelines:**
+  - **YouTube Opus (`yt_opus251`)**: 128 kbps VBR Opus (`48 kHz`)
+  - **YouTube AAC (`yt_aac140`)**: `112k–160k` AAC-LC (`44.1 kHz`, `14–17 kHz` varied cutoff)
+  - **All-Rounder MP3 (`mp3`)**: CBR `64k–192k` (`libmp3lame`, Joint Stereo & L/R Stereo, weighted `q` `0–9`)
+  - **All-Rounder AAC-LC (`aac_lc`)**: `32k–192k` (`44.1 / 48 kHz`, randomized M/S, Intensity Stereo, PNS, TNS, coder)
+  - **All-Rounder OGG Vorbis (`vorbis`)**: `32k–320k` VBR (`q -1` to `9`) & Managed Bitrate with randomized impulse block bias
+  - **PlayStation CD-XA (`psx_xa`)**: 4-bit ADPCM at `37,800 Hz` / `18,900 Hz` (uses `psxavenc.exe` when present, or FFmpeg `adpcm_ms` / `adpcm_ima_wav` fallback)
 - **True-Lossless Dataset Guard & Bandwidth Stretch:** Automatically detects transcoded ("fake lossless") sources (`< 18 kHz`) and skips them, while varispeed-stretching rolled-off CDs (e.g., `20 kHz`) to full `48 kHz` (`24 kHz` Nyquist) before codec degradation.
-- **Exact Sample-Level Alignment:** Uses zero-phase `400 Hz – 12 kHz` bandpass FFT cross-correlation with post-alignment verification (`verify_lag == 0`) so degraded and lossless pairs align to the exact sample.
-- **Click-Free Full-Track Inference:** Restores arbitrarily long audio files using 50%-overlapping Hann-windowed chunks with constant VRAM/RAM usage.
+- **High-Precision SoX Resampling & Exact Sample Alignment:** Uses `libsoxr` (`precision=28`, `cutoff=0.96`, `cheby=1`) and zero-phase `400 Hz – 12 kHz` bandpass FFT cross-correlation with post-alignment verification (`verify_lag == 0`) so degraded and lossless pairs align to the exact sample.
+- **Click-Free Batched Inference:** Restores arbitrarily long audio files (including direct `.xa`/`.str` rips) using 50%-overlapping Hann-windowed chunks with FP16 GPU acceleration.
 - **Windows Batch Launchers:** Includes ready-to-use `.bat` scripts with drag-and-drop support.
 
 ---
@@ -81,15 +84,15 @@ curl -L -o models/psx_xa-e100.pt https://huggingface.co/Smez/UnCodec/resolve/mai
 ## How It Works
 
 ### 1. Mid/Side + 2D Complex Representation (`model.py`)
-Lossy codecs like Opus, AAC, and MP3 allocate bits asymmetrically between the **Mid** (`M = (L + R) / 2`) and **Side** (`S = (L - R) / 2`) channels—preserving Mid relatively well while heavily quantizing or discarding high-frequency Side details.
+Lossy codecs allocate bits asymmetrically between the **Mid** (`M = (L + R) / 2`) and **Side** (`S = (L - R) / 2`) channels—preserving Mid relatively well while heavily quantizing or discarding high-frequency Side details.
 - UnCodec converts stereo audio to **Mid/Side**, computes a `2048`-pt STFT (`hop = 512`), and applies `0.3` power-law complex compression (`|X|^0.3`) so quiet high-frequency harmonics remain clearly visible alongside loud bass.
 - **Sub-Harmonic Folding:** Lower-frequency Mid (`f/2` to `f/8`) and Side (`f/2` to `f/4`) magnitudes are linearly sampled and stacked alongside `[M_re, M_im, S_re, S_im]` and a normalized frequency coordinate channel (`14` channels total). This lets 2D convolutions directly inspect intact lower harmonic combs when reconstructing wiped-out high-frequency bands.
 
 ### 2. 2D Complex Residual U-Net + Axial Attention (`model.py`)
-- **Encoder–Decoder:** A 4-level 2D Residual U-Net (~5.3M parameters) with GroupNorm, SiLU, Squeeze-and-Excitation channel attention, and bilinear upsampling.
+- **Encoder–Decoder:** A 4-level 2D Residual U-Net (~5.31M parameters) with GroupNorm, SiLU, Squeeze-and-Excitation channel attention, and bilinear upsampling.
 - **Axial Time-Frequency Attention:** The bottleneck applies Frequency-axis self-attention followed by Time-axis self-attention so high-frequency bands can globally reference lower fundamentals and temporal context.
 - **Dual Tonal + Pan-Correlated Stochastic Noise Head:**
-  - **Tonal Branch:** Predicts coherent, temporally steady complex residuals for synths, vocals, and acoustic overtones.
+  - **Tonal Branch:** Predicts coherent, temporally steady complex residuals for synths, vocals, and acoustic overtones (and subtracts ADPCM quantization hiss on `psx_xa`).
   - **Stochastic Noise Branch:** Predicts a **Tonality Gate**, noise amplitude, and **Mid-Side Noise Correlation** (`rho` in `[-1, 1]`) to inject STFT-consistent unit noise (`z_S = rho * z_M + sqrt(1 - rho^2) * z_perp`). This restores crisp cymbals, breath, and air without leaking phantom noise into the opposite channel on hard-panned sounds.
 
 ### 3. Dual-Domain Losses & Spectrogram GAN (`losses.py` / `discriminator.py`)
@@ -146,7 +149,7 @@ All examples below are generated from the same reference track (`example/`) usin
 | Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
 | :--- | :---: | :---: | :---: |
 | **Degraded (`aac_lc 64k`)** | ![AAC-LC 64k Degraded LR](example/example_2_aac_lc_64k_48k_spec_LR.jpg) | ![AAC-LC 64k Degraded MS](example/example_2_aac_lc_64k_48k_spec_MS.jpg) | [Download WAV](example/example_2_aac_lc_64k_48k.wav) |
-| **Restored (Epoch 100)** | ![AAC-LC 64k Restored LR](example/ep100_example_2_aac_lc_64k_48k_restored_spec_LR.jpg) | ![AAC-LC 64k Restored MS](example/ep100_example_2_aac_lc_64k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_aac_lc_64k_48k_restored.wav) |
+| **Restored (`aaclc-e100.pt`)** | ![AAC-LC 64k Restored LR](example/ep100_example_2_aac_lc_64k_48k_restored_spec_LR.jpg) | ![AAC-LC 64k Restored MS](example/ep100_example_2_aac_lc_64k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_aac_lc_64k_48k_restored.wav) |
 
 ---
 
@@ -155,7 +158,7 @@ All examples below are generated from the same reference track (`example/`) usin
 | Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
 | :--- | :---: | :---: | :---: |
 | **Degraded (`vorbis 128k`)** | ![Vorbis 128k Degraded LR](example/example_2_vorbis_128k_48k_spec_LR.jpg) | ![Vorbis 128k Degraded MS](example/example_2_vorbis_128k_48k_spec_MS.jpg) | [Download WAV](example/example_2_vorbis_128k_48k.wav) |
-| **Restored (Epoch 100)** | ![Vorbis 128k Restored LR](example/ep100_example_2_vorbis_128k_48k_restored_spec_LR.jpg) | ![Vorbis 128k Restored MS](example/ep100_example_2_vorbis_128k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_vorbis_128k_48k_restored.wav) |
+| **Restored (`vorbis-e100.pt`)** | ![Vorbis 128k Restored LR](example/ep100_example_2_vorbis_128k_48k_restored_spec_LR.jpg) | ![Vorbis 128k Restored MS](example/ep100_example_2_vorbis_128k_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_vorbis_128k_48k_restored.wav) |
 
 ---
 
@@ -164,7 +167,7 @@ All examples below are generated from the same reference track (`example/`) usin
 | Stage | Left / Right (`L/R`) | Mid / Side (`M/S`) | Audio |
 | :--- | :---: | :---: | :---: |
 | **Degraded (`psx_xa 37800`)** | ![PSX CD-XA Degraded LR](example/example_2_psx_xa_37800_48k_spec_LR.jpg) | ![PSX CD-XA Degraded MS](example/example_2_psx_xa_37800_48k_spec_MS.jpg) | [Download WAV](example/example_2_psx_xa_37800_48k.wav) |
-| **Restored (Epoch 100)** | ![PSX CD-XA Restored LR](example/ep100_example_2_psx_xa_37800_48k_restored_spec_LR.jpg) | ![PSX CD-XA Restored MS](example/ep100_example_2_psx_xa_37800_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_psx_xa_37800_48k_restored.wav) |
+| **Restored (`psx_xa-e100.pt`)** | ![PSX CD-XA Restored LR](example/ep100_example_2_psx_xa_37800_48k_restored_spec_LR.jpg) | ![PSX CD-XA Restored MS](example/ep100_example_2_psx_xa_37800_48k_restored_spec_MS.jpg) | [Download WAV](example/ep100_example_2_psx_xa_37800_48k_restored.wav) |
 
 ---
 
@@ -172,24 +175,29 @@ All examples below are generated from the same reference track (`example/`) usin
 
 ```text
 UnCodec/
-├── models/                     # Finalized checkpoints (ytopus251-e100.pt, ytaac140-e100.pt, mp3-e100.pt)
+├── models/                     # Pre-trained checkpoints (downloaded from Hugging Face)
+├── example/                    # Reference, degraded, and restored WAVs + spectrogram comparisons
 ├── 1_prepare_dataset.bat       # Build sample-aligned multi-codec training pairs
 ├── 2_train.bat                 # Train / auto-resume model training
 ├── 3.0_restore-train.bat       # Restore using checkpoints/best.pt, latest.pt, or custom .pt path
 ├── 3.1_restore-opus.bat        # Restore using models/ytopus251-e100.pt
 ├── 3.2_restore-aac.bat         # Restore using models/ytaac140-e100.pt
 ├── 3.3_restore-mp3.bat         # Restore using models/mp3-e100.pt
+├── 3.4_restore-aaclc.bat       # Restore using models/aaclc-e100.pt
+├── 3.5_restore-vorbis.bat      # Restore using models/vorbis-e100.pt
+├── 3.6_restore-psx_xa.bat      # Restore using models/psx_xa-e100.pt
 ├── 4_make_test_audio.bat       # Create sample-aligned 48 kHz reference & degraded test WAVs
-├── audio_utils.py              # Mid/Side transforms, FFmpeg codec wrappers, cutoff stretch, sample aligner
+├── audio_utils.py              # Mid/Side transforms, FFmpeg/psxavenc wrappers, cutoff stretch, sample aligner
 ├── config.py                   # Audio, STFT, model, and training hyperparameters
 ├── dataset.py                  # PyTorch Dataset with shared-memory RAM caching
 ├── discriminator.py            # Multi-Resolution 2D Spectrogram Discriminator
 ├── losses.py                   # Dual-domain M/S + L/R tonal-aware restoration losses
 ├── model.py                    # MSComplexResUNet2D architecture
 ├── prepare_dataset.py          # Parallel dataset preparation & alignment verification
-├── restore.py                  # Overlap-add inference script
+├── restore.py                  # Batched overlap-add inference script
 ├── train.py                    # AMP training loop with auto-resume & validation exports
-└── example.wav                 # Sample audio file
+├── example.wav                 # Sample lossless audio file
+└── psxavenc.exe                # (Optional) Place here for bit-accurate PS1 CD-XA dataset prep
 ```
 
 ---
@@ -198,10 +206,11 @@ UnCodec/
 
 ### Prerequisites
 1. **Python 3.10+** (64-bit)
-2. **FFmpeg** installed and added to your system `PATH` (must include `libopus` and `libmp3lame`):
+2. **FFmpeg** installed and added to your system `PATH` (with `libopus`, `libmp3lame`, `libvorbis`, and `libsoxr` support):
    - **Windows:** `winget install Gyan.FFmpeg` (or download from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) and add `bin\` to `PATH`)
    - **Linux (Ubuntu/Debian):** `sudo apt update && sudo apt install ffmpeg`
    - **macOS:** `brew install ffmpeg`
+3. *(Optional, for PS1 CD-XA dataset preparation)* Place **`psxavenc.exe`** (or `psxavenc` on Linux/macOS) in the `UnCodec` root directory if you want bit-accurate `.xa` encoding. If omitted, `prepare_dataset.py` falls back to FFmpeg `adpcm_ms` / `adpcm_ima_wav`.
 
 Verify FFmpeg works:
 ```bash
@@ -264,10 +273,13 @@ pip install numpy scipy soundfile tqdm
 ## Usage
 
 ### Restoring Audio (Windows `.bat` Workflow)
-Double-click the launcher for your source format and drag-and-drop your audio file:
-- **`3.1_restore-opus.bat`** — For YouTube Opus (`251` / `.webm` / `.opus`)
-- **`3.2_restore-aac.bat`** — For YouTube AAC (`140` / `.m4a` / `.aac`)
-- **`3.3_restore-mp3.bat`** — For MP3 files (`.mp3`)
+Download the checkpoints into `models/`, then double-click the launcher matching your source format and drag-and-drop your audio file:
+- **`3.1_restore-opus.bat`** — YouTube Opus (`251` / `.webm` / `.opus`)
+- **`3.2_restore-aac.bat`** — YouTube AAC (`140` / `.m4a` / `.aac`)
+- **`3.3_restore-mp3.bat`** — MP3 files (`.mp3`)
+- **`3.4_restore-aaclc.bat`** — General AAC-LC (`.m4a` / `.aac` / `.mp4`)
+- **`3.5_restore-vorbis.bat`** — OGG Vorbis (`.ogg`)
+- **`3.6_restore-psx_xa.bat`** — PlayStation CD-XA (`.xa` / `.str` / decoded `.wav`)
 - **`3.0_restore-train.bat`** — Lets you pick `checkpoints\best.pt`, `latest.pt`, or any custom `.pt` file
 
 Output files are saved as **48 kHz 24-bit WAV** prefixed with the checkpoint epoch (e.g., `ep100_song_restored.wav`).
@@ -276,9 +288,10 @@ Output files are saved as **48 kHz 24-bit WAV** prefixed with the checkpoint epo
 ```bash
 python restore.py --input path/to/audio.m4a --output restored.wav --checkpoint models/ytaac140-e100.pt
 ```
+Optional flags: `--batch-size 8` (faster on 12GB+ GPUs), `--chunk-sec 4.0`, `--cpu` (force CPU).
 
 ### Creating Test Pairs (`4_make_test_audio.bat`)
-Double-click **`4_make_test_audio.bat`** and drop in any lossless track (such as `example.wav`) to generate a sample-aligned `48 kHz` reference WAV and degraded WAV (`yt_opus251`, `yt_aac140`, or custom CBR `mp3`) for side-by-side A/B testing.
+Double-click **`4_make_test_audio.bat`** and drop in any lossless track (such as `example.wav`) to generate a sample-aligned `48 kHz` reference WAV and degraded WAV (`yt_opus251`, `yt_aac140`, `mp3`, `aac_lc`, `vorbis`, or `psx_xa`) for side-by-side A/B testing.
 
 ---
 
@@ -287,21 +300,25 @@ Double-click **`4_make_test_audio.bat`** and drop in any lossless track (such as
 1. **Prepare Dataset (`1_prepare_dataset.bat` or CLI):**
    Put clean, **true-lossless** `.wav` / `.flac` files in a folder (avoid MP3-to-FLAC transcodes):
    ```bash
-   python prepare_dataset.py --source ./raw_lossless --out ./dataset_multicodec --codecs yt_aac140 yt_opus251 mp3
+   python prepare_dataset.py --source ./raw_lossless --out ./dataset_codecs --codecs yt_aac140 yt_opus251 mp3
    ```
+   Supported `--codecs` presets: `yt_aac140`, `yt_opus251`, `mp3`, `aac_lc`, `vorbis`, `psx_xa`.
+   *(Tip: If training on `psx_xa`, train in its own fresh checkpoint folder using `--fresh` rather than resuming from an MP3/AAC/Opus checkpoint.)*
 
 2. **Train (`2_train.bat` or CLI):**
    ```bash
-   python train.py --dataset ./dataset_multicodec --checkpoints ./checkpoints --epochs 100 --batch-size 4 --workers 4 --use-gan --gan-start-epoch 15
+   python train.py --dataset ./dataset_codecs --checkpoints ./checkpoints --epochs 100 --batch-size 4 --workers 4 --use-gan --gan-start-epoch 15
    ```
-   - Training automatically resumes from `checkpoints/latest.pt` (or `best.pt`) if you run the same command again. Pass `--fresh` to start over from Epoch 1.
-   - Validation audio snippets (`epXXX_opus.wav`, `epXXX_restored.wav`, `epXXX_target.wav`) are exported to `checkpoints/val_samples/` every 5 epochs.
+   - **VRAM Guide:** Use `--batch-size 2` for **8 GB VRAM** GPUs (e.g., RTX 3050), `--batch-size 4` for **12 GB VRAM**, and `--batch-size 8` for **24 GB+ VRAM**.
+   - **RAM Caching:** Add `--cache-ram-gb 8.0` (up to ~50% of free system RAM) to cache audio in shared memory and keep the GPU saturated.
+   - **Auto-Resume:** Training automatically resumes from `checkpoints/latest.pt` (or `best.pt`) if you run the same command again. Pass `--fresh` to start over from Epoch 1.
+   - **Validation Exports:** Audio snippets (`epXXX_opus.wav`, `epXXX_restored.wav`, `epXXX_target.wav`) are saved to `checkpoints/val_samples/` every 5 epochs.
 
 ---
 
 ### Preparing a Custom Dataset Manually (Other Codecs)
 
-If you want to experiment with codecs not built into `1_prepare_dataset.bat` (e.g., Ogg Vorbis, HE-AAC, QAAC, ATRAC, WMA, etc.), you can generate the WAV pairs using any external encoder/script as long as your dataset follows this structure:
+If you want to experiment with codecs not built into `1_prepare_dataset.bat` (e.g., HE-AAC, QAAC, aoTuV Vorbis, ATRAC, WMA, etc.), you can generate the WAV pairs using any external encoder/script as long as your dataset follows this structure:
 
 ```text
 my_custom_dataset/
@@ -310,14 +327,14 @@ my_custom_dataset/
 │   │   ├── 00001_trackA.wav
 │   │   └── 00002_trackB.wav
 │   └── degraded/
-│       ├── 00001_trackA__vorbis96.wav   # Double underscore '__' links to 00001_trackA.wav
-│       ├── 00001_trackA__heaac64.wav    # Multiple degraded codecs can share 1 target file
+│       ├── 00001_trackA__heaac64.wav    # Double underscore '__' links to 00001_trackA.wav
+│       ├── 00001_trackA__atrac3.wav     # Multiple degraded codecs can share 1 target file
 │       └── 00002_trackB.wav             # 1-to-1 matching without '__' also works
 └── val/                                 # Keep ~10% of tracks here for validation
     ├── target/
     │   └── 00003_valTrack.wav
     └── degraded/
-        └── 00003_valTrack__vorbis96.wav
+        └── 00003_valTrack__heaac64.wav
 ```
 
 **Important Rules for Custom Datasets:**
